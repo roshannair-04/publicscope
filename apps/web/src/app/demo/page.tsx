@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { BrandMark } from "@/components/shared/BrandMark";
 import { LiveResearchWorkspace } from "@/components/workspace/LiveResearchWorkspace";
@@ -10,6 +10,11 @@ import { demoInvestigations } from "@/lib/demo-investigations";
 export default function DemoPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  // Public landing cards open an allowlisted bundled example by ID.
+  useEffect(() => {
+    const example = new URLSearchParams(window.location.search).get("example");
+    if (demoInvestigations.some(item => item.id === example)) setSelected(example);
+  }, []);
   const current = demoInvestigations.find(item => item.id === selected);
   if (current) return <LiveResearchWorkspace key={current.id} demo result={current.result} onNewInvestigation={() => setSelected(null)} />;
   const normalized = filter.trim().toLowerCase();
@@ -20,7 +25,11 @@ export default function DemoPage() {
       <Link href="/" className="flex items-center gap-2" aria-label="PublicScope home">
         <BrandMark className="h-9 w-9" active /><span className="display text-xl">PublicScope</span>
       </Link>
-      <Link href="/" className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:border-zinc-400">Live research ↗</Link>
+      {process.env.NEXT_PUBLIC_PUBLICSCOPE_DEMO_ONLY === "1" ? (
+        <a href="https://github.com/roshannair-04/publicscope" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:border-zinc-400">Source code & local setup ↗</a>
+      ) : (
+        <Link href="/" className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:border-zinc-400">Live research ↗</Link>
+      )}
     </header>
     <div className="mx-auto max-w-6xl px-5 py-12 sm:px-10 sm:py-16">
       <p className="mb-3 text-sm font-medium text-[var(--accent)]">Interactive demo</p>

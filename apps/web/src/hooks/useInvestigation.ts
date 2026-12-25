@@ -7,7 +7,12 @@ import {
   type InvestigationStage,
 } from "@/constants/investigation";
 
-import type { InvestigationState } from "@/types/investigation";
+import { createInvestigation } from "@/lib/investigation/client";
+
+import type {
+  Investigation,
+  InvestigationState,
+} from "@/types/investigation";
 
 const STAGE_DURATION = 1200;
 
@@ -20,8 +25,13 @@ export function useInvestigation() {
 
   const [isInvestigating, setIsInvestigating] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
+  const [investigation, setInvestigation] =
+    useState<Investigation | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isApiReady, setIsApiReady] = useState(false);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestIdRef = useRef(0);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -31,6 +41,7 @@ export function useInvestigation() {
   }, []);
 
   const reset = useCallback(() => {
+    requestIdRef.current += 1;
     clearTimer();
 
     setState({
@@ -39,6 +50,9 @@ export function useInvestigation() {
       progress: 0,
     });
 
+    setInvestigation(null);
+    setError(null);
+    setIsApiReady(false);
     setIsInvestigating(false);
     setIsComplete(false);
   }, [clearTimer]);
@@ -51,6 +65,8 @@ export function useInvestigation() {
         return;
       }
 
+      const requestId = ++requestIdRef.current;
+
       clearTimer();
 
       setState({
@@ -59,8 +75,40 @@ export function useInvestigation() {
         progress: 0,
       });
 
+      setInvestigation(null);
+      setError(null);
+      setIsApiReady(false);
       setIsInvestigating(true);
       setIsComplete(false);
+
+      void (async () => {
+        try {
+          const response = await createInvestigation({
+            query: trimmedQuery,
+          });
+
+          if (requestIdRef.current !== requestId) {
+            return;
+          }
+
+          setInvestigation(response.investigation);
+          setIsApiReady(true);
+        } catch (caughtError) {
+          if (requestIdRef.current !== requestId) {
+            return;
+          }
+
+          clearTimer();
+
+          setError(
+            caughtError instanceof Error
+              ? caughtError.message
+              : "Something went wrong while investigating.",
+          );
+
+          setIsInvestigating(false);
+        }
+      })();
     },
     [clearTimer, isInvestigating],
   );
@@ -70,27 +118,33 @@ export function useInvestigation() {
       return;
     }
 
+    // Only finish after the API response has arrived.
+    if (state.stage === "ready") {
+      setIsInvestigating(false);
+      setIsComplete(true);
+      return;
+    }
+
+    // Stay on the final building stage until the API is ready.
+    if (state.stage === "building" && !isApiReady) {
+      return;
+    }
+
     const currentIndex = INVESTIGATION_STAGES.indexOf(state.stage);
 
     if (currentIndex === -1) {
       return;
     }
 
-    if (state.stage === "ready") {
-      setState((current) => ({
-            ...current,
-            progress: 100,
-  }));
-
-  setIsInvestigating(false);
-  setIsComplete(true);
-
-  return;
-}
-
     timerRef.current = setTimeout(() => {
       const nextStage =
-        INVESTIGATION_STAGES[currentIndex + 1] as InvestigationStage;
+        INVESTIGATION_STAGES[currentIndex + 1] as
+          | InvestigationStage
+          | undefined;
+
+      if (!nextStage) {
+        return;
+      }
 
       setState((current) => ({
         ...current,
@@ -101,16 +155,20 @@ export function useInvestigation() {
             100,
         ),
       }));
+
+      timerRef.current = null;
     }, STAGE_DURATION);
 
     return clearTimer;
-  }, [state.stage, isInvestigating, clearTimer]);
+  }, [state.stage, isInvestigating, isApiReady, clearTimer]);
 
   return {
-  state,
-  isInvestigating,
-  isComplete,
-  startInvestigation,
-  reset,
-};
+    state,
+    isInvestigating,
+    isComplete,
+    investigation,
+    error,
+    startInvestigation,
+    reset,
+  };
 }

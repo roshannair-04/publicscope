@@ -30,3 +30,14 @@ coverage/
 
 # TypeScript
 *.tsbuildinfo
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment variables
+.env.*
+!.env.example

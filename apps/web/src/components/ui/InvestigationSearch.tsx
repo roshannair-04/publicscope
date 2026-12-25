@@ -11,13 +11,15 @@ import {
 
 interface InvestigationSearchProps {
   onSubmit?: (query: string) => void;
+  initialQuery?: string;
 }
 
 export function InvestigationSearch({
   onSubmit,
+  initialQuery = "",
 }: InvestigationSearchProps) {
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [focused, setFocused] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
